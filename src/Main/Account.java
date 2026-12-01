@@ -49,6 +49,10 @@ public abstract class Account {
         balance = round2(balance + rounded);
         addTransaction("DEPOSIT", rounded, "Deposit");
     }
+    
+    public java.util.List<Transaction> getTransactions() {
+    return transactions; 
+}
 
     public abstract void withdraw(double amount);
 
