@@ -2,7 +2,6 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 
 public class KarlosBankApp extends JFrame {
     private final BankController controller;
@@ -43,50 +42,6 @@ public class KarlosBankApp extends JFrame {
             }
         });
 
-
-    accountGUI.setOnAddStaff(() -> {
-    if (!controller.isCurrentUserEmployee()) {
-        accountGUI.setStatusMessage("Only bank employees can add new staff members.", true);
-        return;
-    }
-
-    JTextField idField = new JTextField();
-    JTextField nameField = new JTextField();
-    JTextField emailField = new JTextField();
-    JPasswordField passField = new JPasswordField();
-
-    JPanel panel = new JPanel(new GridLayout(4, 2, 8, 8));
-    panel.add(new JLabel("Employee ID (optional):"));
-    panel.add(idField);
-    panel.add(new JLabel("Full Name:"));
-    panel.add(nameField);
-    panel.add(new JLabel("Staff Email (Login):"));
-    panel.add(emailField);
-    panel.add(new JLabel("Password:"));
-    panel.add(passField);
-
-    int result = JOptionPane.showConfirmDialog(
-            accountGUI, panel, "Add Bank Staff Member", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE
-    );
-    if (result == JOptionPane.OK_OPTION) {
-        try {
-            BankEmployee created = controller.registerEmployee(
-                    idField.getText(),
-                    nameField.getText(),
-                    emailField.getText(),
-                    new String(passField.getPassword())
-            );
-            accountGUI.setStatusMessage(
-                    "Added staff member " + created.getFullName() + " (" + created.getUsername() + ").",
-                    false
-            );
-        } catch (Exception ex) {
-            accountGUI.setStatusMessage(ex.getMessage(), true);
-        }
-    }
-});
-    
-    
         loginGUI.setOnRegister(() -> {
             JTextField firstField = new JTextField();
             JTextField surnameField = new JTextField();

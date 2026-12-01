@@ -1,4 +1,5 @@
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class BankController {
@@ -6,30 +7,32 @@ public class BankController {
     private final List<Customer> customers = new ArrayList<>();
     private final List<Account> allAccounts = new ArrayList<>();
     private User currentUser;
-    private int customerCounter = 1;
 
     public BankController() {
-        seedInitialUsers();
+        users.add(new BankEmployee("staff@karlosbank.bw", "staff123", "EMP-001", "Bank Teller"));
+        users.add(new BankEmployee("thabo.staff@karlosbank.bw", "thabo123", "EMP-002", "Senior Teller"));
+        users.add(new BankEmployee("lesego.staff@karlosbank.bw", "lesego123", "EMP-003", "Branch Officer"));
+
+        Customer demoCustomer = registerCustomer(
+            "Gotlhe", "Sekhomba", "Gaborone", "+26770000000", "gotlhe@karlosbank.bw", "pass123"
+        );
+        openSavingsAccount(demoCustomer, "SAV-1001", 1500.00, "Gaborone Main");
+        openChequeAccount(demoCustomer, "CHQ-2001", 2500.00, "Gaborone Main", "Karlos Corp", "CBD Gaborone");
+        openInvestmentAccount(demoCustomer, "INV-3001", 5000.00, "Gaborone Main");
     }
 
-    private void seedInitialUsers() {
-        users.add(new BankEmployee("EMP-001", "Karlos Staff", "staff@karlosbank.bw", "staff123"));
-        users.add(new BankEmployee("EMP-002", "Thabo Molefe", "thabo.staff@karlosbank.bw", "thabo123"));
-        users.add(new BankEmployee("EMP-003", "Lesego Kgosi", "lesego.staff@karlosbank.bw", "lesego123"));
-    }
-
-    public User login(String usernameOrEmail, String password) {
-        if (usernameOrEmail == null || password == null) {
-            throw new IllegalArgumentException("Username and password are required.");
+    public User login(String username, String password) {
+        if (username == null || password == null) {
+            throw new IllegalArgumentException("Invalid username or password.");
         }
-        String target = usernameOrEmail.trim();
+        String target = username.trim();
         for (User u : users) {
             if (u.getUsername().equalsIgnoreCase(target) && u.authenticate(password)) {
                 currentUser = u;
                 return u;
             }
         }
-        throw new IllegalArgumentException("Invalid credentials.");
+        throw new IllegalArgumentException("Invalid username or password.");
     }
 
     public void logout() {
@@ -41,91 +44,102 @@ public class BankController {
     }
 
     public boolean isCurrentUserEmployee() {
-        return currentUser != null && "EMPLOYEE".equalsIgnoreCase(currentUser.getRole());
+        return currentUser != null && currentUser.isEmployee();
     }
 
-    public List<User> getUsers() {
-        return new ArrayList<>(users);
-    }
-
-    public BankEmployee registerEmployee(String employeeId, String fullName, String email, String password) {
-        if (!isCurrentUserEmployee()) {
-            throw new SecurityException("Only bank employees can add new staff members.");
+    public Customer registerCustomer(String firstName, String surname, String address,
+                                     String phone, String email, String password) {
+        if (firstName == null || firstName.isBlank() || surname == null || surname.isBlank()) {
+            throw new IllegalArgumentException("First name and surname are required.");
         }
-        if (email == null || email.isBlank() || password == null || password.isBlank()) {
-            throw new IllegalArgumentException("Email and password are required.");
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Email (login username) is required.");
         }
         String cleanEmail = email.trim();
         for (User u : users) {
             if (u.getUsername().equalsIgnoreCase(cleanEmail)) {
-                throw new IllegalArgumentException("A user with that email already exists.");
+                throw new IllegalArgumentException("A user with this email already exists.");
             }
         }
-        String empId = (employeeId == null || employeeId.isBlank())
-                ? String.format("EMP-%03d", users.size() + 1)
-                : employeeId.trim();
-        String name = (fullName == null || fullName.isBlank()) ? cleanEmail : fullName.trim();
-
-        BankEmployee employee = new BankEmployee(empId, name, cleanEmail, password);
-        users.add(employee);
-        return employee;
-    }
-
-    public Customer registerCustomer(String firstName, String surname, String address,
-                                   String phone, String email, String password) {
-        if (email == null || email.isBlank() || password == null || password.isBlank()) {
-            throw new IllegalArgumentException("Email and password are required.");
-        }
-        String cleanEmail = email.trim();
-        for (Customer c : customers) {
-            if (c.getEmail().equalsIgnoreCase(cleanEmail)) {
-                throw new IllegalArgumentException("Customer with this email already exists.");
-            }
-        }
-        String custId = String.format("CUST-%04d", customerCounter++);
+        String id = String.format("CUST-%03d", customers.size() + 1);
+        String pass = (password == null || password.isBlank()) ? "1234" : password;
         Customer customer = new Customer(
-                custId,
-                firstName == null ? "" : firstName.trim(),
-                surname == null ? "" : surname.trim(),
-                address == null ? "" : address.trim(),
-                phone == null ? "" : phone.trim(),
-                cleanEmail,
-                password
+            id,
+            firstName.trim(),
+            surname.trim(),
+            address == null ? "" : address.trim(),
+            phone == null ? "" : phone.trim(),
+            cleanEmail
         );
         customers.add(customer);
-        users.add(new User(cleanEmail, password, "CUSTOMER"));
+        users.add(customer);
         return customer;
     }
 
-    public SavingsAccount openSavingsAccount(Customer customer, String accountNumber, double initialBalance, String branch) {
-        SavingsAccount acc = new SavingsAccount(accountNumber, customer, initialBalance, branch);
+    public Customer findCustomerById(String customerId) {
+        if (customerId == null || customerId.isBlank()) {
+            return null;
+        }
+        String target = customerId.trim();
+        for (Customer c : customers) {
+            if (c.getCustomerId().equalsIgnoreCase(target)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    public void deleteCustomer(String customerId) {
+        if (!isCurrentUserEmployee()) {
+            throw new SecurityException("Access denied: Only bank employees can delete customers.");
+        }
+        if (customerId == null || customerId.isBlank()) {
+            throw new IllegalArgumentException("Please select or enter a customer ID.");
+        }
+        Customer target = findCustomerById(customerId);
+        if (target == null) {
+            throw new IllegalArgumentException("Customer not found: " + customerId.trim());
+        }
+        for (Account acc : target.getAccounts()) {
+            if (Math.abs(acc.getBalance()) > 0.0001) {
+                throw new IllegalStateException(
+                    "Cannot delete customer while account " + acc.getAccountNumber()
+                    + " still has a balance of BWP " + String.format("%.2f", acc.getBalance()) + "."
+                );
+            }
+        }
+        allAccounts.removeAll(target.getAccounts());
+        users.removeIf(u -> u == target);
+        customers.remove(target);
+    }
+
+    public SavingsAccount openSavingsAccount(Customer customer, String accNo, double initialDeposit, String branch) {
+        SavingsAccount acc = new SavingsAccount(accNo, initialDeposit, branch, customer);
         customer.addAccount(acc);
         allAccounts.add(acc);
         return acc;
     }
 
-    public InvestmentAccount openInvestmentAccount(Customer customer, String accountNumber, double initialBalance, String branch) {
-        InvestmentAccount acc = new InvestmentAccount(accountNumber, customer, initialBalance, branch);
+    public InvestmentAccount openInvestmentAccount(Customer customer, String accNo, double initialDeposit, String branch) {
+        InvestmentAccount acc = new InvestmentAccount(accNo, initialDeposit, branch, customer);
         customer.addAccount(acc);
         allAccounts.add(acc);
         return acc;
     }
 
-    public ChequeAccount openChequeAccount(Customer customer, String accountNumber, double initialBalance,
+    public ChequeAccount openChequeAccount(Customer customer, String accNo, double initialDeposit,
                                            String branch, String employerName, String employerAddress) {
-        ChequeAccount acc = new ChequeAccount(accountNumber, customer, initialBalance, branch, employerName, employerAddress);
+        ChequeAccount acc = new ChequeAccount(accNo, initialDeposit, branch, customer, employerName, employerAddress);
         customer.addAccount(acc);
         allAccounts.add(acc);
         return acc;
     }
 
     public void deposit(Account account, double amount) {
-        if (account == null) throw new IllegalArgumentException("Account is required.");
         account.deposit(amount);
     }
 
     public void withdraw(Account account, double amount) {
-        if (account == null) throw new IllegalArgumentException("Account is required.");
         account.withdraw(amount);
     }
 
@@ -135,44 +149,11 @@ public class BankController {
         }
     }
 
-    public boolean deleteCustomer(String customerId) {
-        if (!isCurrentUserEmployee()) {
-            throw new SecurityException("Only bank employees can delete customers.");
-        }
-        if (customerId == null || customerId.isBlank()) {
-            throw new IllegalArgumentException("Customer ID is required.");
-        }
-
-        Customer target = null;
-        for (Customer c : customers) {
-            if (c.getCustomerId().equalsIgnoreCase(customerId.trim())) {
-                target = c;
-                break;
-            }
-        }
-        if (target == null) {
-            throw new IllegalArgumentException("Customer not found: " + customerId);
-        }
-
-        for (Account acc : target.getAccounts()) {
-            if (Math.abs(acc.getBalance()) > 0.0001) {
-                throw new IllegalStateException(
-                        "Cannot delete customer: account " + acc.getAccountNumber() + " has a non-zero balance."
-                );
-            }
-        }
-
-        allAccounts.removeAll(target.getAccounts());
-        customers.remove(target);
-        users.removeIf(u -> u.getUsername().equalsIgnoreCase(target.getEmail()) && "CUSTOMER".equalsIgnoreCase(u.getRole()));
-        return true;
-    }
-
     public List<Customer> getCustomers() {
-        return new ArrayList<>(customers);
+        return Collections.unmodifiableList(customers);
     }
 
-    public int getAccountCount() {
-        return allAccounts.size();
+    public List<Account> getAllAccounts() {
+        return Collections.unmodifiableList(allAccounts);
     }
 }
